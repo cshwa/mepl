@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block page_title %}{{ title }} · {{ site_title }}{% endblock %}</title>
+<meta name="description" content="{{ site_org }} {{ site_title }} — {{ site_subtitle }}">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="{{ root }}assets/css/site.css">
+<link rel="icon" href="{{ root }}assets/img/h1_ci.gif">
+</head>
+<body>
+
+<a class="skip" href="#main">본문 바로가기</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="{{ root }}index.html">
+      <img class="brand-mark" src="{{ root }}assets/img/h1_ci.gif" alt="">
+      <span class="brand-text">
+        <span class="brand-ko">{{ site_title }}</span>
+        <span class="brand-en">{{ site_subtitle_short }}</span>
+      </span>
+    </a>
+
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav">
+      <span class="nav-toggle-bar"></span>
+      <span class="sr-only">메뉴 열기</span>
+    </button>
+
+    <nav class="nav" id="nav" aria-label="주요 메뉴">
+      <ul class="nav-list">
+        {% for group in nav %}
+        <li class="nav-item {% if active == group.key %}is-active{% endif %}">
+          <a class="nav-link" href="{{ root }}{{ group['items'][0].href }}">{{ group.title }}</a>
+          <ul class="nav-panel">
+            {% for item in group['items'] %}
+            <li><a href="{{ root }}{{ item.href }}">{{ item.title }}</a></li>
+            {% endfor %}
+          </ul>
+        </li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+{% block banner %}
+<div class="page-head">
+  <div class="wrap page-head-inner">
+    {% if group_title %}<p class="eyebrow">{{ group_title }}</p>{% endif %}
+    <h1>{{ title }}</h1>
+    {% if blurb %}<p class="lead">{{ blurb }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
+
+<main id="main" class="wrap">
+{% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <img class="footer-ci" src="{{ root }}assets/img/img_ci_footer.png" alt="">
+      <ul class="footer-info">
+        <li><strong>{{ site_org }} {{ site_title }}</strong></li>
+        <li>{{ site_subtitle }}</li>
+        <li class="note">
+          이 사이트는 기존 연구실 홈페이지를 정적 페이지로 옮긴 것입니다. ({{ built_at }} 기준)
+        </li>
+      </ul>
+    </div>
+    {% if sitelinks %}
+    <div class="site-link">
+      <label class="sr-only" for="sitelink">관련 사이트</label>
+      <select id="sitelink" data-sitelink>
+        <option value="">관련 사이트</option>
+        {% for l in sitelinks %}
+        <option value="{{ l.address }}">{{ l.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+</footer>
+
+<script src="{{ root }}assets/js/site.js" defer></script>
+</body>
+</html>

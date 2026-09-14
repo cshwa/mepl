@@ -1,0 +1,36 @@
+{% extends "base.html.j2" %}
+{% block page_title %}{{ post.subject }} · {{ title }} · {{ site_title }}{% endblock %}
+{% block banner %}
+<div class="page-head">
+  <div class="wrap page-head-inner">
+    <p class="eyebrow">{{ title }}</p>
+    <h1>{{ post.subject }}</h1>
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<article class="card">
+  <p class="breadcrumb"><a href="index.html">← {{ title }} 목록</a></p>
+  <div class="post-header">
+    <p class="post-meta">
+      <time>{{ post.signDate | fmt_date }}</time>
+      {% if post.writer %}<span>{{ post.writer }}</span>{% endif %}
+    </p>
+  </div>
+
+  {% if att and att.is_image %}
+  <figure class="page-figure"><img src="{{ att.url }}" alt="{{ post.subject }}" loading="lazy"></figure>
+  {% endif %}
+
+  <div class="prose">{{ body | safe }}</div>
+
+  {% if att %}
+  <p class="attachment">
+    첨부: <a href="{{ att.url }}" download>{{ att.label }}</a>
+    <span class="muted">({{ att.size_kb }} KB)</span>
+  </p>
+  {% endif %}
+
+  <p class="btn-row"><a class="btn btn-quiet" href="index.html">목록으로</a></p>
+</article>
+{% endblock %}

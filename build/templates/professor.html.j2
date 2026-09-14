@@ -1,0 +1,20 @@
+{% extends "base.html.j2" %}
+{% block content %}
+<section class="card">
+  <div class="profile">
+    {% if photo and photo.is_image %}
+    <figure class="profile-photo"><img src="{{ photo.url }}" alt="{{ prof.name }}" loading="lazy"></figure>
+    {% endif %}
+    <div class="profile-body">
+      <h2 class="profile-name">{{ prof.name }}</h2>
+      <p class="profile-role">{{ site_org }}</p>
+      <dl class="profile-contact">
+        {% if prof.email %}<dt>이메일</dt><dd><a href="mailto:{{ prof.email }}">{{ prof.email }}</a></dd>{% endif %}
+        {% if prof.contact %}<dt>전화</dt><dd>{{ prof.contact }}</dd>{% endif %}
+        {% if prof.fax %}<dt>팩스</dt><dd>{{ prof.fax }}</dd>{% endif %}
+      </dl>
+    </div>
+  </div>
+  <div class="prose">{{ body | safe }}</div>
+</section>
+{% endblock %}

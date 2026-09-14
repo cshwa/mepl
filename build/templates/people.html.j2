@@ -1,0 +1,27 @@
+{% extends "base.html.j2" %}
+{% block content %}
+<section class="card">
+  {% for g in groups %}
+  <section class="people-group">
+    <h2 class="section-title">{{ g.type }}<span class="count">{{ g.members | length }}</span></h2>
+    <ul class="people">
+      {% for m in g.members %}
+      <li class="person">
+        {% if m.att and m.att.is_image %}
+        <img class="person-photo" src="{{ m.att.url }}" alt="{{ m.name }}" loading="lazy">
+        {% else %}
+        <span class="person-photo" aria-hidden="true"></span>
+        {% endif %}
+        <div class="person-body">
+          <h3 class="person-name">{{ m.name }}</h3>
+          {% if m.title %}<p class="person-title">{{ m.title }}</p>{% endif %}
+          {% if m.doctor_title %}<p class="person-thesis"><span>박사</span>{{ m.doctor_title }}</p>{% endif %}
+          {% if m.master_title %}<p class="person-thesis"><span>석사</span>{{ m.master_title }}</p>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</section>
+{% endblock %}

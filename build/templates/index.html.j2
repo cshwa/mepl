@@ -1,0 +1,93 @@
+{% extends "base.html.j2" %}
+{% block page_title %}{{ site_title }} · {{ site_org }}{% endblock %}
+
+{% block banner %}
+<div class="hero">
+  <div class="wrap hero-inner">
+    <p class="eyebrow">{{ site_org }}</p>
+    <h1>{{ site_title }}</h1>
+    <p class="hero-en">{{ site_subtitle }}</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="intro/lab.html">연구실 소개</a>
+      <a class="btn btn-ghost" href="members/professor.html">교수님 소개</a>
+      <a class="btn btn-ghost" href="members/people.html">구성원 보기</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+
+{% if animations %}
+{% for block in animations %}
+<section class="anim-section">
+  <h2 class="section-title">{{ block.title }}</h2>
+  <ul class="anim-grid">
+    {% for a in block['items'] %}
+    <li class="anim-card">
+      <figure>
+        <img src="{{ a.url }}" alt="{{ block.title }} {{ a.label }}" loading="lazy">
+        <figcaption>
+          {{ a.label }}
+          <span class="badge">{{ a.en }}</span>
+        </figcaption>
+      </figure>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="anim-note">{{ block.note }}</p>
+</section>
+{% endfor %}
+{% endif %}
+
+{% if intro %}
+<section class="card">
+  <h2 class="section-title">연구실 소개</h2>
+  <div class="prose">{{ intro | safe }}</div>
+  <p class="btn-row"><a class="btn btn-quiet" href="intro/lab.html">자세히 보기</a></p>
+</section>
+{% endif %}
+
+<div class="main-cols">
+  {% if notices %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>공지사항</h2>
+      <a href="board/notice/">더보기</a>
+    </div>
+    <div class="panel-body">
+      <ul class="linklist">
+        {% for n in notices %}
+        <li>
+          <a href="board/notice/{{ n.idx }}.html">{{ n.subject }}</a>
+          <time>{{ n.signDate | fmt_date }}</time>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if photos %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>사진첩</h2>
+      <a href="board/photo/">더보기</a>
+    </div>
+    <div class="panel-body">
+      <ul class="thumbs">
+        {% for p in photos %}
+        <li>
+          <a href="board/photo/{{ p.idx }}.html">
+            <img src="{{ p.att.url }}" alt="{{ p.subject }}" loading="lazy">
+            <span>{{ p.subject }}</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+{% endblock %}

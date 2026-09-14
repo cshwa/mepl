@@ -1,0 +1,19 @@
+# 서버에서 받은 원본 — 저장소에 올리지 않는다.
+# 무료 GitHub Pages 는 public 저장소에서만 동작하므로, 여기 있는 것은
+# 커밋하는 순간 공개된다. 원본에는 공개 대상이 아닌 첨부도 섞여 있다.
+data/raw/
+
+# MySQL 덤프 — 회원 계정(아이디/비밀번호 해시/이메일)과 자유게시판이 들어 있다.
+# 절대 커밋하지 말 것. 공개 대상만 추린 결과는 data/content/*.json 에 있다.
+data/db/
+
+# 빌드 산출물 (GitHub Actions 가 매번 새로 만든다)
+site/
+
+# 파이썬
+__pycache__/
+*.pyc
+.venv/
+
+# macOS
+.DS_Store

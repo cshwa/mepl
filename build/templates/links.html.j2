@@ -1,0 +1,13 @@
+{% extends "base.html.j2" %}
+{% block content %}
+<section class="card">
+  <ul class="linklist">
+    {% for l in links %}
+    <li>
+      <a href="{{ l.address }}" target="_blank" rel="noopener noreferrer">{{ l.name }}</a>
+      <span class="muted">{{ l.address }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

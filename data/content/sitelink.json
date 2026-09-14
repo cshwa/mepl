@@ -1,0 +1,22 @@
+[
+ {
+  "idx": "1",
+  "name": "한국해양연구원",
+  "address": "http://www.kordi.re.kr/kordi_web/main/"
+ },
+ {
+  "idx": "2",
+  "name": "기상청",
+  "address": "http://www.kma.go.kr/"
+ },
+ {
+  "idx": "4",
+  "name": "한국해양학회",
+  "address": "http://www.ksocean.or.kr/"
+ },
+ {
+  "idx": "5",
+  "name": "서울대학교 지구환경과학부",
+  "address": "http://sees.snu.ac.kr/"
+ }
+]

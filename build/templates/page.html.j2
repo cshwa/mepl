@@ -1,0 +1,9 @@
+{% extends "base.html.j2" %}
+{% block content %}
+<article class="card">
+  {% if image and image.is_image %}
+  <figure class="page-figure"><img src="{{ image.url }}" alt="{{ title }}" loading="lazy"></figure>
+  {% endif %}
+  <div class="prose">{{ body | safe }}</div>
+</article>
+{% endblock %}
