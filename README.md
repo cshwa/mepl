@@ -3,9 +3,17 @@
 서울대학교 지구환경과학부 해양환경예측연구실 홈페이지를 GitHub Pages 무료 플랜에서
 서비스할 수 있는 정적 사이트로 옮기기 위한 저장소입니다.
 
+**배포 완료 — https://cshwa.github.io/mepl/** (2026-09-14)
+
 원본 홈페이지는 `mepl.snu.ac.kr` 의 `/var/www/html` 에서 PHP 5.4 + Smarty + MySQL 로
 돌아가며, **2026-08-24 부터 Apache 기동 실패로 내려가 있는 상태**입니다. 서버 구조와
 장애 현황은 [`MEPL_SERVER_STRUCTURE.md`](MEPL_SERVER_STRUCTURE.md) 에 정리했습니다.
+
+| 문서 | 내용 |
+|---|---|
+| [`DEPLOY.md`](DEPLOY.md) | 배포 절차, 갱신 방법, 문제 해결 |
+| [`PRIVACY_AUDIT.md`](PRIVACY_AUDIT.md) | **공개 범위·개인정보 점검 결과 — 조치 필요 항목 있음** |
+| [`MEPL_SERVER_STRUCTURE.md`](MEPL_SERVER_STRUCTURE.md) | mepl 서버 전체 구조 |
 
 > **서버는 읽기만 합니다.** 이 저장소의 어떤 스크립트도 `mepl` 서버에 쓰지 않습니다.
 > rsync 는 내려받기만 하고 `--delete` 를 쓰지 않으며, DB 덤프도 서버에 파일을 만들지 않고
@@ -21,7 +29,7 @@
 | 메뉴 | 페이지 | 원본 테이블 | 건수 |
 |---|---|---|---|
 | 연구실소개 | 해양물리란?, 해양환경예측연구실 | `intro_mep`, `intro_lab` | — |
-| 구성원소개 | 교수님 소개, 연구실원, 졸업생 | `professor_info`, `member_info` | 1 / 31 |
+| 구성원소개 | 교수님 소개, 연구실원, 졸업생 | `professor_info`, `member_info` | 1 / 32 |
 | 연구활동 | 발표논문, 학회발표 및 교육, 세미나 | `study_thesis`, `study_conference`, `study_seminar` | 12 / 21 / 32 |
 | 게시판 | 공지사항, 수업, 회원게시판, 사진첩 | `board_notice`, `board_class`, `board_member`, `board_photo` | 5 / 15 / 1 / 85 |
 | 장비 | 장비 | `board_equ` | 8 |
@@ -61,6 +69,10 @@
 범위를 바꾸려면 `build/sqlparse.py` 의 `EXCLUDE_TABLES` / `EXCLUDE_COLUMNS` 를 고친 뒤
 다시 빌드하면 됩니다. 지도교수 연락처(`professor_info`)는 공개 정보로 보아 남겨 두었습니다.
 
+> **점검 결과 조치가 필요한 항목이 있습니다.** 본문 텍스트는 걸렀지만 **첨부 문서의
+> 내용까지는 거르지 않아**, 학술행사 자료집 PDF 2건에 제3자 이메일 약 180개가 들어
+> 있습니다. 상세와 조치 방법은 [`PRIVACY_AUDIT.md`](PRIVACY_AUDIT.md) 를 보세요.
+
 **커밋되는 것** — `data/content/*.json`(추려낸 콘텐츠), `data/web/`(참조된 첨부 + 메인 애니메이션 GIF)
 **커밋되지 않는 것** — `data/db/`(원본 MySQL 덤프), `data/raw/`(서버 원본), `site/`(빌드 산출물)
 
@@ -89,8 +101,9 @@ mepl/
 │   └── 02_build.sh              전체 빌드 파이프라인
 ├── site/                  빌드 산출물             (git 제외)
 ├── .github/workflows/pages.yml  GitHub Pages 자동 배포
-├── DEPLOY.md              배포 절차
-└── MEPL_SERVER_STRUCTURE.md     서버 전체 구조 문서
+├── DEPLOY.md              배포 절차·갱신 방법·문제 해결
+├── PRIVACY_AUDIT.md       공개 범위·개인정보 점검 결과
+└── MEPL_SERVER_STRUCTURE.md     mepl 서버 전체 구조 문서
 ```
 
 ---
@@ -155,18 +168,37 @@ bash scripts/02_build.sh
 남깁니다(지도교수 소개 기준 209 KB → 36 KB). 서식은 사이트 CSS 가 담당하고, 노출된
 URL 은 링크로 바꿉니다.
 
-**4. 디자인**
+**4. DB 를 고치지 않고 사이트 내용만 바로잡습니다.**
+서버 DB 는 읽기만 하므로, 운영 DB 가 최신이 아닌 부분은 `build/sqlparse.py` 의 두
+설정으로 사이트에서만 바로잡습니다. DB 를 다시 받아도 유지됩니다.
+
+| 설정 | 용도 | 적용한 내용 |
+|---|---|---|
+| `FIELD_OVERRIDES` | 기존 행의 값 교체 | 지도교수 사진 교체 / 2022-12-21 박사 졸업자 4명(양희원·조은별·정지훈·이승태)을 `박사과정` → `졸업생` 으로 정정하고 학위논문 제목 보충 |
+| `EXTRA_ROWS` | DB 에 없는 항목 추가 | 정광욱(2022-06-14 박사 졸업) 구성원 등록 |
+
+정정 근거는 모두 학위논문 게시판(`study_thesis`)의 졸업 발표 기록이며, 추측한 값은
+없습니다. 근본적으로는 서버의 `member_info` 를 갱신하는 것이 맞습니다.
+
+**5. 디자인**
 원본의 색 계열(짙은 남색 + 시안)은 이어받되 글꼴·여백·패널은 새로 짰습니다. 본문 글꼴은
 Pretendard 를 jsDelivr CDN 에서 불러오고, 실패하면 시스템 한글 글꼴로 떨어집니다. 로고와
 꼬리말 CI 는 원본 이미지를 그대로 씁니다. 색·여백·모서리 값은 `build/assets/css/site.css`
 맨 위의 토큰에 모여 있어 그쪽만 고치면 전체 톤이 바뀝니다.
 
-**5. 무료 플랜 한도**
+**6. 무료 플랜 한도**
 사이트 1 GB, 저장소 1 GB 권장, 대역폭 100 GB/월, 시간당 빌드 10회. 현재 사이트 약
 131 MB(그중 애니메이션 GIF 30 MB)로 여유가 있습니다. 예보 그림 아카이브를 더 넣는다면
 이 한도가 바로 문제가 됩니다.
 
-**6. 원본의 동적 기능은 재현하지 않았습니다.**
+**7. 원본의 동적 기능은 재현하지 않았습니다.**
 게시판 글쓰기/수정/삭제, 회원 가입과 로그인, 관리자 페이지, `phpMyAdmin`, 자유게시판은
 모두 빠집니다. 글 작성이 계속 필요하다면 GitHub Issues 나 외부 폼 서비스를 붙이는 방식을
 따로 검토해야 합니다.
+
+**8. 저장소를 private 으로 바꿀 수 없습니다.**
+무료 플랜에서 Pages 는 public 저장소만 서비스하므로, private 으로 바꾸면 사이트가
+내려갑니다. 유료 플랜(Pro)으로 올려도 **배포된 페이지는 계속 전체 공개**이므로,
+개인정보 보호 목적이라면 private 전환은 해결책이 아닙니다. 공개하지 않을 것은 애초에
+게시 대상에서 빼는 편이 확실합니다. 자세한 비교는
+[`PRIVACY_AUDIT.md`](PRIVACY_AUDIT.md) 5장에 있습니다.
