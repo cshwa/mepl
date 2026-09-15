@@ -112,6 +112,19 @@ EXTRA_ROWS: dict[str, list[dict]] = {
             "tmpFileName": "",
             "signDate": "2022-06-14 00:00:00",
         },
+        # 2026-09-15 합류. IUEM(브레스트) 석사 과정을 마치고 박사 입학 예정인
+        # 인턴. 운영 DB 에는 '인턴' 구분 자체가 없어 여기서 덧붙인다.
+        {
+            "idx": "35",
+            "name": "로르 로테 (Laure Lauté)",
+            "type": "인턴",
+            "title": "박사 입학예정",
+            "master_title": "IUEM (European Institute for Marine Studies)",
+            "doctor_title": "",
+            "fileName": "laure_laute.jpg",
+            "tmpFileName": "Laure_photo.jpeg",
+            "signDate": "2026-09-15 00:00:00",
+        },
     ],
 }
 
