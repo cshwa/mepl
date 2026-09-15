@@ -1,0 +1,6 @@
+{
+  "buildCommand": "python3 -m venv .venv && .venv/bin/pip install --disable-pip-version-check jinja2 && .venv/bin/python build/build.py && .venv/bin/python build/check_links.py",
+  "outputDirectory": "site",
+  "installCommand": "echo skip",
+  "framework": null
+}
