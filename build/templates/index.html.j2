@@ -26,7 +26,26 @@
     {% for a in block['items'] %}
     <li class="anim-card">
       <figure>
-        <img src="{{ a.url }}" alt="{{ block.title }} {{ a.label }}" loading="lazy">
+        <div class="anim-media">
+          {# 카드에는 월평균을 자동재생한다. 첫 화면 용량 때문에 일별은 넣지 않는다. #}
+          <video class="anim-video" preload="metadata" autoplay loop muted playsinline
+                 aria-label="{{ block.title }} {{ a.label }}">
+            {% for s in a.sources %}
+            <source src="{{ s.url }}" type="{{ s.type }}">
+            {% endfor %}
+          </video>
+          {% if a.daily %}
+          <button type="button" class="anim-zoom"
+                  {# tojson 은 " 를 이스케이프하지 않는다. 작은따옴표 속성이어야 안전하다 #}
+                  data-sources='{{ a.daily.sources | tojson }}'
+                  data-title="{{ block.title }} {{ a.label }}"
+                  data-start="{{ a.daily.start }}" data-end="{{ a.daily.end }}"
+                  data-fps="{{ a.daily.fps }}"
+                  aria-label="{{ block.title }} {{ a.label }} 일별 예보 확대 보기">
+            <span aria-hidden="true">⤢</span>
+          </button>
+          {% endif %}
+        </div>
         <figcaption>
           {{ a.label }}
           <span class="badge">{{ a.en }}</span>
@@ -35,9 +54,26 @@
     </li>
     {% endfor %}
   </ul>
-  <p class="anim-note">{{ block.note }}</p>
+  <p class="anim-note">
+    {{ block.note }}
+    <span class="anim-run">{{ block.run }}{% if block.daily_range %} · 일별 {{ block.daily_range[0] }} ~ {{ block.daily_range[1] }}{% endif %}</span>
+  </p>
 </section>
 {% endfor %}
+
+<dialog class="anim-lightbox" id="anim-lightbox" aria-labelledby="anim-lb-title">
+  <div class="anim-lightbox-inner">
+    <header class="anim-lightbox-head">
+      <h2 class="anim-lightbox-title" id="anim-lb-title"></h2>
+      <button type="button" class="anim-lightbox-close" aria-label="닫기">✕</button>
+    </header>
+    <video class="anim-lightbox-video" controls preload="none" playsinline loop></video>
+    <p class="anim-lightbox-meta">
+      <span class="anim-lightbox-date" aria-live="polite"></span>
+      <span class="anim-lightbox-hint">← → 로 한 장씩 이동</span>
+    </p>
+  </div>
+</dialog>
 {% endif %}
 
 {% if intro %}
@@ -90,4 +126,10 @@
   {% endif %}
 </div>
 
+{% endblock %}
+
+{% block scripts %}
+{% if animations %}
+<script src="{{ root }}assets/js/anim-lightbox.js" defer></script>
+{% endif %}
 {% endblock %}
