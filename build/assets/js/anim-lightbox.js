@@ -77,8 +77,7 @@
     video.innerHTML = "";
     JSON.parse(btn.dataset.sources).forEach(function (s) {
       var el = document.createElement("source");
-      el.src = s.url;
-      el.type = s.type;
+      el.src = s.url;   // type 은 붙이지 않는다 — build.py 의 MODEL_CODECS 주석 참고
       video.appendChild(el);
     });
     video.load();

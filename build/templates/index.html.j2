@@ -31,7 +31,7 @@
           <video class="anim-video" preload="metadata" autoplay loop muted playsinline
                  aria-label="{{ block.title }} {{ a.label }}">
             {% for s in a.sources %}
-            <source src="{{ s.url }}" type="{{ s.type }}">
+            <source src="{{ s.url }}">
             {% endfor %}
           </video>
           {% if a.daily %}

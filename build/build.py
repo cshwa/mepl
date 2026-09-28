@@ -63,14 +63,24 @@ MODEL_VARS = [("temp", "수온", "Temperature"),
               ("salt", "염분", "Salinity"),
               ("curr", "해류", "Currents")]
 
-# <source> 순서 = 우선순위. 앞의 것부터 브라우저가 고른다.
-# codecs 값은 실제 비트스트림(av1C/avcC 박스)에서 읽은 것이다. 인코딩 설정을
-# 바꾸면 이 값도 같이 고쳐야 한다 — 틀리면 브라우저가 집어든 뒤 디코딩에
-# 실패해도 다음 <source> 로 넘어가지 않는다(검은 화면).
-MODEL_CODECS = [
-    ("av1444", "video/mp4; codecs=av01.1.04M.08"),   # AV1 High(4:4:4)
-    ("h264",   "video/mp4; codecs=avc1.640016"),     # h264 High(4:2:0) — 폴백
-]
+# 페이지에 내보낼 코덱. 목록 순서대로 <source> 가 생성된다.
+#
+# h264 하나만 쓴다. AV1(4:4:4)은 용량이 38~68% 로 작고 색차도 낫지만, 사파리
+# (26.5 확인)에서 쓸 수가 없다.
+#
+#   - type="video/mp4; codecs=..." 를 붙이면 사파리가 따옴표 유무와 상관없이
+#     재생 불가로 판정해, AV1 과 h264 두 <source> 가 모두 탈락하고 아무것도
+#     재생되지 않는다.
+#   - type 을 떼면 사파리는 첫 <source>(AV1)를 받아 보고 디코딩에 실패한 뒤
+#     다음 <source> 로 넘어가지 않고 그대로 포기한다. 표준 폴백이 동작하지
+#     않는다.
+#   - h264 를 앞에 두면 사파리는 살지만 크롬도 h264 를 집으므로 AV1 은 어차피
+#     쓰이지 않는다.
+#
+# 결국 선언적 마크업으로는 AV1 을 살릴 수 없다. canPlayType 으로 분기하는
+# 스크립트를 넣으면 가능하지만, 그만한 값어치가 없다고 보고 단순한 쪽을 택했다.
+# AV1 파일 자체는 저장소에 남아 있으므로 되살리려면 목록에 다시 넣으면 된다.
+MODEL_CODECS = ["h264"]   # h264 High(4:2:0)
 
 # 일별 영상의 프레임률. 라이트박스가 재생 위치를 날짜로 환산할 때 쓴다
 # (프레임 수 = duration x fps 로 역산). 인코딩 설정과 반드시 일치해야 한다.
@@ -283,8 +293,8 @@ def _scan_month(folder: Path) -> dict[tuple[str, str], dict]:
 
 def _sources(folder_url: str, entry: dict) -> list[dict]:
     """MODEL_CODECS 우선순위대로 <source> 목록을 만든다."""
-    return [{"url": f"{folder_url}/{entry['codecs'][codec]}", "type": mime}
-            for codec, mime in MODEL_CODECS if codec in entry["codecs"]]
+    return [{"url": f"{folder_url}/{entry['codecs'][codec]}"}
+            for codec in MODEL_CODECS if codec in entry["codecs"]]
 
 
 LFS_POINTER = b"version https://git-lfs."
