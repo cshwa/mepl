@@ -125,6 +125,109 @@ git add -A && git commit -m "콘텐츠 갱신" && git push
 `build/sqlparse.py` 는 `data/db/` 안에서 가장 최근 `.sql` 파일을 자동으로 고르므로
 경로를 고칠 필요가 없습니다.
 
+### 모델 예보 영상을 갱신할 때
+
+매달 반복하는 작업입니다. **`data/web/model/` 에 새 `yyyyMM` 폴더를 만들어 넣는 것이
+전부이고, 코드는 고치지 않습니다.** `build/build.py` 의 `collect_animations()` 가 지역마다
+가장 최근 폴더를 자동으로 골라 씁니다.
+
+```bash
+# 1) 산출월 폴더를 만들고 영상을 넣는다 (지역별 6개씩)
+mkdir -p data/web/model/kor/202610 data/web/model/nwp/202610
+cp .../Kor/*_r150_{av1444,h264}.mp4      data/web/model/kor/202610/
+cp .../Kor/day/*_r150_{av1444,h264}.mp4  data/web/model/kor/202610/
+cp .../NWP_fit/*_r150_{av1444,h264}.mp4      data/web/model/nwp/202610/
+cp .../NWP_fit/day/*_r150_{av1444,h264}.mp4  data/web/model/nwp/202610/
+
+# 2) 빌드와 검증 (DB 는 건드리지 않으므로 02_build.sh 를 쓰지 않는다)
+python3 build/build.py
+python3 build/check_links.py
+
+# 3) 확인 후 커밋
+python3 -m http.server -d site 8000
+git add data/web/model            # 경로를 지정해 담는다 (git add -A / commit -a 금지)
+git commit -m "모델 예보 영상 2026년 10월 산출 반영"
+git push
+```
+
+> `git add -A` 나 `git commit -a` 를 쓰지 마세요. `data/content/member_info.json` 처럼
+> 의도치 않은 변경이 딸려 들어갈 수 있습니다. 올릴 경로만 지정해 담으세요.
+
+#### 파일명 규칙
+
+```
+<변수>_V<산출월>_<멤버>_<시작>-<끝>_r<해상도>_<코덱>.mp4
+```
+
+| 부분 | 값 | 비고 |
+|---|---|---|
+| 변수 | `temp` / `salt` / `curr` | 수온 / 염분 / 해류 |
+| 시작-끝 | **6자리**(`202610-202701`) → 월평균 | 카드에 자동재생으로 들어감 |
+| | **8자리**(`20261001-20270130`) → 일별 | 확대 보기(라이트박스)에 들어감 |
+| 코덱 | `av1444` / `h264` | 앞의 것이 우선. 둘 다 있어야 함 |
+
+자릿수로 월평균과 일별을 구분하므로 **날짜 자릿수를 틀리면 엉뚱한 자리에 들어갑니다.**
+월평균이 없는 변수는 카드 자체가 안 생기고, 일별만 없으면 확대 버튼만 빠집니다.
+
+#### 주의할 점
+
+**날짜 캡션은 파일명에서 계산합니다.** 확대 보기는 재생 위치를 날짜로 환산해 보여주는데,
+그 기준이 파일명의 시작·끝 날짜입니다. **파일명이 실제 프레임과 어긋나면 캡션이 통째로
+틀립니다.** 실제로 인코딩 스크립트가 존재하지 않는 날짜를 파일명에 넣은 적이 있습니다
+(마지막 프레임은 12-30 인데 파일명은 01-01). 새 영상을 올리기 전에 마지막 프레임에
+그려진 날짜와 파일명 끝값이 같은지 확인하세요.
+
+```bash
+ffprobe -v error -select_streams v:0 -count_frames \
+        -show_entries stream=nb_read_frames -of csv=p=0 <파일>
+```
+
+**프레임률이 바뀌면 `build/build.py` 의 `MODEL_DAILY_FPS` 도 고쳐야 합니다.** 라이트박스는
+`프레임 수 = 재생시간 × fps` 로 역산해 날짜 간격을 구합니다. 프레임 수가 달라지는 건
+괜찮지만 fps 가 어긋나면 날짜가 밀립니다. 현재 값은 `3` 입니다.
+
+**코덱 문자열은 실제 비트스트림과 맞아야 합니다.** `MODEL_CODECS` 의 `codecs=` 값
+(`av01.1.04M.08`, `avc1.640016`)은 파일의 `av1C`/`avcC` 박스에서 읽은 값입니다. 인코딩
+설정(프로파일·레벨)을 바꾸면 이 값도 같이 고쳐야 합니다. **틀리면 브라우저가 그 소스를
+집어든 뒤 디코딩에 실패해도 다음 `<source>` 로 넘어가지 않아 검은 화면이 됩니다.**
+
+#### Git LFS — 배포 전 반드시 확인
+
+`.gitattributes` 가 `*.mp4` 를 **Git LFS** 로 잡고 있습니다. 저장소에는 실제 영상 대신
+130바이트짜리 포인터 텍스트가 들어가고, 내용은 별도 서버에 보관됩니다.
+
+```
+version https://git-lfs.github.com/spec/v1
+oid sha256:...
+size 296877
+```
+
+**Vercel 은 LFS 를 지원하지만 기본값이 꺼짐입니다.** 프로젝트 설정에서 Git LFS 를 켜야
+빌드할 때 실제 파일을 받아옵니다. 켠 뒤에는 **반드시 재배포**해야 적용됩니다
+(Project Settings → Git → Git LFS).
+
+켜지 않으면 `build/build.py` 가 포인터 텍스트를 영상인 줄 알고 그대로 복사해, 배포된
+사이트에서 **영상 6개가 전부 재생되지 않습니다.** `check_links.py` 는 파일이 있는지만
+보므로 이 경우를 잡지 못합니다. 페이지도 정상으로 뜨고 링크 검증도 통과하는데 영상만
+안 나오는 형태라 원인을 찾기 어렵습니다.
+
+배포된 파일이 포인터인지는 크기로 바로 알 수 있습니다.
+
+```bash
+curl -sI https://<배포주소>/model/kor/202609/temp_V202609_ens5_202609-202612_r150_av1444.mp4 \
+  | grep -i content-length      # 130 근처면 포인터, 57780 이면 정상
+```
+
+로컬에서 LFS 파일을 받아오지 못한 경우도 같은 증상이 납니다. `git lfs pull` 로 채우거나,
+`git lfs ls-files -s` 로 실제 크기가 잡히는지 확인하세요.
+
+#### 과거 산출월
+
+이전 달 폴더는 지우지 않습니다. 페이지에서 링크하지는 않지만 `site/` 로 그대로 복사되어
+URL 로 열람할 수 있습니다. 배포 용량이 매달 약 23 MB 씩 늘어납니다.
+
+---
+
 ### DB 를 고치지 않고 사이트 내용만 바로잡을 때
 
 서버 DB 는 읽기만 하므로, 사이트에서만 바꿀 내용은 `build/sqlparse.py` 의 두 설정에
@@ -190,3 +293,4 @@ git push --force origin main
 | 404 | Settings → Pages 의 Source 가 **GitHub Actions** 인지 |
 | 배포가 반영 안 됨 | 시간당 빌드 10회 한도. 잠시 후 재시도 |
 | push 시 인증 실패 | `ssh -T git@github.com` 으로 SSH 키 등록 확인 |
+| 모델 영상만 재생 안 됨 (페이지·링크는 정상) | **Git LFS 미활성**. Vercel 프로젝트 설정에서 켜고 재배포. 배포된 mp4 의 Content-Length 가 130 근처면 포인터다 |

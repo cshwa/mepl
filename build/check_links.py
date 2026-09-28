@@ -6,9 +6,11 @@ GitHub Pages 는 빌드 실패를 알려주지 않고 그냥 404 를 낸다. 올
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
+from html import unescape
 from urllib.parse import unquote, urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -16,6 +18,24 @@ SITE = ROOT / "site"
 
 REF = re.compile(r'(?:href|src)\s*=\s*["\']([^"\']+)["\']', re.I)
 EXTERNAL = ("http://", "https://", "mailto:", "tel:", "data:", "javascript:", "#")
+
+# 라이트박스가 JS 로 붙이는 영상은 href/src 가 아니라 data-sources 안에 JSON 으로
+# 들어 있어 위 REF 로는 잡히지 않는다. 파일명이 바뀌었을 때 조용히 404 가 되는
+# 자리라 따로 훑는다.
+DATA_SOURCES = re.compile(r"""data-sources\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
+
+
+def refs_in(html: str):
+    """페이지 안의 내부 참조를 모두 뽑는다 (href/src + data-sources JSON)."""
+    for ref in REF.findall(html):
+        yield ref
+    for dq, sq in DATA_SOURCES.findall(html):
+        try:
+            for item in json.loads(unescape(dq or sq)):
+                if isinstance(item, dict) and item.get("url"):
+                    yield item["url"]
+        except (ValueError, TypeError):
+            continue
 
 
 def main() -> None:
@@ -28,7 +48,7 @@ def main() -> None:
 
     for page in pages:
         html = page.read_text(encoding="utf-8")
-        for ref in REF.findall(html):
+        for ref in refs_in(html):
             if ref.startswith(EXTERNAL) or not ref.strip():
                 continue
             path = unquote(urlparse(ref).path)
@@ -56,7 +76,7 @@ def main() -> None:
         marker = f"{folder}/"
         used: set[str] = set()
         for page in pages:
-            for ref in REF.findall(page.read_text(encoding="utf-8")):
+            for ref in refs_in(page.read_text(encoding="utf-8")):
                 path = unquote(urlparse(ref).path)
                 if marker in path:
                     used.add(path.rsplit(marker, 1)[1])

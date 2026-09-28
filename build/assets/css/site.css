@@ -334,8 +334,9 @@ h3 { margin: 28px 0 14px; font-size: 16px; font-weight: 700; }
 }
 .anim-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
 .anim-card figure { margin: 0; }
-.anim-card img {
-  display: block; width: 100%;
+.anim-card img,
+.anim-card .anim-video {
+  display: block; width: 100%; height: auto;
   background: var(--surface-2);
 }
 .anim-card figcaption {
@@ -350,6 +351,55 @@ h3 { margin: 28px 0 14px; font-size: 16px; font-weight: 700; }
   color: var(--ink-3); font-size: 11px; font-weight: 600;
 }
 .anim-note { margin: 12px 0 0; color: var(--ink-3); font-size: 12.5px; }
+.anim-note .anim-run { display: block; margin-top: 3px; color: var(--ink-3); opacity: .85; }
+
+/* 확대 보기 */
+.anim-media { position: relative; }
+.anim-zoom {
+  position: absolute; right: 8px; bottom: 8px;
+  display: grid; place-items: center;
+  width: 34px; height: 34px; padding: 0;
+  border: 1px solid rgba(255, 255, 255, .35); border-radius: var(--r-sm);
+  background: rgba(10, 26, 42, .55); color: #fff;
+  font-size: 15px; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity .15s, background .15s;
+}
+.anim-card:hover .anim-zoom,
+.anim-zoom:focus-visible { opacity: 1; }
+.anim-zoom:hover { background: rgba(10, 26, 42, .8); }
+/* 마우스가 없는 기기는 hover 가 없으므로 항상 보여준다 */
+@media (hover: none) { .anim-zoom { opacity: 1; } }
+
+.anim-lightbox {
+  width: min(92vw, 760px); padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--surface); color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+.anim-lightbox::backdrop { background: rgba(4, 16, 28, .72); }
+.anim-lightbox-inner { padding: 14px 16px 16px; }
+.anim-lightbox-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 10px;
+}
+.anim-lightbox-title { margin: 0; font-size: 16px; font-weight: 700; }
+.anim-lightbox-close {
+  flex: 0 0 auto; width: 30px; height: 30px; padding: 0;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2); color: var(--ink-2);
+  font-size: 14px; line-height: 1; cursor: pointer;
+}
+.anim-lightbox-close:hover { background: var(--surface); color: var(--ink); }
+.anim-lightbox-video {
+  display: block; width: 100%; height: auto;
+  background: var(--surface-2); border-radius: var(--r-sm);
+}
+.anim-lightbox-meta {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin: 10px 0 0; font-size: 13px;
+}
+.anim-lightbox-date { font-weight: 700; font-variant-numeric: tabular-nums; }
+.anim-lightbox-hint { color: var(--ink-3); font-size: 11.5px; }
 
 .main-cols {
   display: grid; grid-template-columns: 1fr; gap: 24px; margin-bottom: 24px;

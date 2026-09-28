@@ -40,26 +40,41 @@ SITE_ORG = "서울대학교 지구환경과학부"
 
 # 메인 페이지 상자에 들어가는 모델 예보 애니메이션.
 # 원본 홈페이지 메인의 .img_wrap / .img_wrap2 에 해당한다.
-ANIMATIONS = [
-    {
-        "title": "황해·동중국해 예측",
-        "dir": "tmpData/gifs",
-        "note": "황해·동중국해 영역 ROMS 모델 예보 결과입니다. "
-                "마지막 산출은 2025년 7월입니다.",
-        "items": [("temperature.gif", "수온", "Temperature"),
-                  ("salinity.gif", "염분", "Salinity"),
-                  ("currents.gif", "해류", "Currents")],
-    },
-    {
-        "title": "북서태평양 예측",
-        "dir": "tmpData/NWP/gifs",
-        "note": "북서태평양 1/10° ROMS 모델 예보 결과입니다. "
-                "마지막 산출은 2025년 4월입니다.",
-        "items": [("temperature.gif", "수온", "Temperature"),
-                  ("salinity.gif", "염분", "Salinity"),
-                  ("currents.gif", "해류", "Currents")],
-    },
+#
+# 실제 영상은 data/web/model/<지역>/<yyyyMM>/ 에 둔다. 매달 새 yyyyMM 폴더만
+# 올리면 되고 여기 코드는 건드릴 필요가 없다 — collect_animations() 가 지역마다
+# 가장 최근 폴더를 골라 쓴다. 과거 폴더도 site/ 로 그대로 복사되므로 URL 로는
+# 계속 열람할 수 있다(어느 페이지에서도 링크하지는 않는다).
+#
+# 파일명 규칙:  <변수>_V<산출월>_<멤버>_<시작>-<끝>_r<해상도>_<코덱>.<확장자>
+#   월평균 → 시작/끝이 6자리(yyyyMM)    예) temp_V202609_ens5_202609-202612_r150_av1444.mp4
+#   일별   → 시작/끝이 8자리(yyyyMMdd)  예) temp_V202609_ens5_20260901-20261230_r150_av1444.mp4
+MODEL_DIR = "model"
+
+MODEL_REGIONS = [
+    {"key": "kor", "title": "우리나라 주변해 예측",
+     "note": "북서태평양 1/20° ROMS 모델 예보 결과의 우리나라 주변해 확대 그림입니다."},
+    {"key": "nwp", "title": "북서태평양 예측",
+     "note": "북서태평양 1/20° ROMS 모델 예보 결과입니다."},
 ]
+
+# 카드에 놓는 순서
+MODEL_VARS = [("temp", "수온", "Temperature"),
+              ("salt", "염분", "Salinity"),
+              ("curr", "해류", "Currents")]
+
+# <source> 순서 = 우선순위. 앞의 것부터 브라우저가 고른다.
+# codecs 값은 실제 비트스트림(av1C/avcC 박스)에서 읽은 것이다. 인코딩 설정을
+# 바꾸면 이 값도 같이 고쳐야 한다 — 틀리면 브라우저가 집어든 뒤 디코딩에
+# 실패해도 다음 <source> 로 넘어가지 않는다(검은 화면).
+MODEL_CODECS = [
+    ("av1444", "video/mp4; codecs=av01.1.04M.08"),   # AV1 High(4:4:4)
+    ("h264",   "video/mp4; codecs=avc1.640016"),     # h264 High(4:2:0) — 폴백
+]
+
+# 일별 영상의 프레임률. 라이트박스가 재생 위치를 날짜로 환산할 때 쓴다
+# (프레임 수 = duration x fps 로 역산). 인코딩 설정과 반드시 일치해야 한다.
+MODEL_DAILY_FPS = 3
 
 
 # ---------------------------------------------------------------------------
@@ -238,16 +253,109 @@ def copy_referenced_assets() -> int:
     return copied
 
 
+MEDIA_RE = re.compile(
+    r"^(?P<var>[a-z]+)_V(?P<ver>\d{6})_(?P<mem>[A-Za-z0-9]+)_"
+    r"(?P<start>\d{6}|\d{8})-(?P<end>\d{6}|\d{8})"
+    r"_r(?P<res>\d+)_(?P<codec>[A-Za-z0-9]+)\.(?P<ext>mp4|webm)$"
+)
+
+
+def _iso(stamp: str) -> str:
+    """yyyyMMdd → 'yyyy-MM-dd', yyyyMM → 'yyyy-MM'."""
+    if len(stamp) == 8:
+        return f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:]}"
+    return f"{stamp[:4]}-{stamp[4:]}"
+
+
+def _scan_month(folder: Path) -> dict[tuple[str, str], dict]:
+    """한 yyyyMM 폴더를 훑어 (변수, 종류) 별로 코덱 목록을 모은다."""
+    found: dict[tuple[str, str], dict] = {}
+    for f in sorted(folder.iterdir()):
+        m = MEDIA_RE.match(f.name)
+        if not m:
+            continue
+        kind = "daily" if len(m["start"]) == 8 else "monthly"
+        entry = found.setdefault((m["var"], kind),
+                                 {"start": m["start"], "end": m["end"], "codecs": {}})
+        entry["codecs"][m["codec"]] = f.name
+    return found
+
+
+def _sources(folder_url: str, entry: dict) -> list[dict]:
+    """MODEL_CODECS 우선순위대로 <source> 목록을 만든다."""
+    return [{"url": f"{folder_url}/{entry['codecs'][codec]}", "type": mime}
+            for codec, mime in MODEL_CODECS if codec in entry["codecs"]]
+
+
+LFS_POINTER = b"version https://git-lfs."
+
+
+def lfs_pointers(folder: Path) -> list[Path]:
+    """Git LFS 포인터인 채로 남아 있는 파일을 찾는다.
+
+    .gitattributes 가 *.mp4 를 LFS 로 잡고 있어, git-lfs 가 없는 환경에서
+    체크아웃하면 실제 영상 대신 130바이트짜리 텍스트가 들어온다. 그대로
+    배포하면 페이지도 뜨고 check_links 도 통과하는데 영상만 재생되지 않아
+    원인을 찾기 어렵다. 빌드 단계에서 끊는다.
+    """
+    bad = []
+    for f in sorted(folder.rglob("*")):
+        if not f.is_file() or f.stat().st_size > 1024:
+            continue
+        try:
+            if f.read_bytes()[:24].startswith(LFS_POINTER):
+                bad.append(f)
+        except OSError:
+            continue
+    return bad
+
+
 def collect_animations() -> list[dict]:
-    """실제로 존재하는 애니메이션 GIF 만 모아 메인 페이지용 목록을 만든다."""
+    """data/web/model 을 훑어 지역마다 가장 최근 산출월의 영상 목록을 만든다.
+
+    카드에는 월평균을, 확대 보기(라이트박스)에는 일별 영상을 쓴다. 월평균이
+    없는 변수는 카드 자체를 만들지 않고, 일별만 없으면 확대 버튼만 빠진다.
+    """
     blocks = []
-    for spec in ANIMATIONS:
-        items = []
-        for filename, label, en in spec["items"]:
-            if (WEB / spec["dir"] / filename).is_file():
-                items.append({"url": f"{spec['dir']}/{filename}", "label": label, "en": en})
-        if items:
-            blocks.append({"title": spec["title"], "note": spec["note"], "items": items})
+    for region in MODEL_REGIONS:
+        region_dir = WEB / MODEL_DIR / region["key"]
+        if not region_dir.is_dir():
+            continue
+        months = sorted(d.name for d in region_dir.iterdir()
+                        if d.is_dir() and re.fullmatch(r"\d{6}", d.name))
+        if not months:
+            continue
+        month = months[-1]
+        found = _scan_month(region_dir / month)
+        folder_url = f"{MODEL_DIR}/{region['key']}/{month}"
+
+        items, daily_range = [], None
+        for var, label, en in MODEL_VARS:
+            monthly = found.get((var, "monthly"))
+            if not monthly:
+                continue
+            item = {"label": label, "en": en,
+                    "sources": _sources(folder_url, monthly)}
+            daily = found.get((var, "daily"))
+            if daily:
+                item["daily"] = {
+                    "sources": _sources(folder_url, daily),
+                    "start": _iso(daily["start"]),
+                    "end": _iso(daily["end"]),
+                    "fps": MODEL_DAILY_FPS,
+                }
+                daily_range = (_iso(daily["start"]), _iso(daily["end"]))
+            items.append(item)
+
+        if not items:
+            continue
+        blocks.append({
+            "title": region["title"],
+            "note": region["note"],
+            "run": f"{month[:4]}년 {int(month[4:])}월 산출",
+            "daily_range": daily_range,
+            "items": items,
+        })
     return blocks
 
 
@@ -399,10 +507,25 @@ def main() -> None:
     # 딸린 첨부가 URL 로 노출되지 않도록 하기 위함이다.
     copied = copy_referenced_assets()
 
-    # 메인 페이지 애니메이션 GIF
-    anim_src = WEB / "tmpData"
-    if anim_src.is_dir():
-        shutil.copytree(anim_src, SITE / "tmpData")
+    # 모델 예보 영상. 최신 산출월만 페이지에서 링크하지만, 과거 폴더도 그대로
+    # 복사해 URL 로는 계속 열람할 수 있게 한다(연구활동 탭에서 쓸 예정).
+    model_src = WEB / MODEL_DIR
+    if model_src.is_dir():
+        pointers = lfs_pointers(model_src)
+        if pointers:
+            rel = [str(f.relative_to(ROOT)) for f in pointers]
+            sys.exit(
+                f"Git LFS 포인터가 {len(rel)}개 있습니다 — 실제 영상이 아닙니다.\n"
+                + "\n".join(f"  {r}" for r in rel[:10])
+                + (f"\n  ... 외 {len(rel)-10}개" if len(rel) > 10 else "")
+                + "\n\n로컬이라면  git lfs install && git lfs pull\n"
+                  "Vercel 이라면 Project Settings → Git → Git LFS 를 켜고 재배포하세요.\n"
+                  "자세한 내용은 DEPLOY.md 의 「Git LFS — 배포 전 반드시 확인」 참조."
+            )
+        shutil.copytree(model_src, SITE / MODEL_DIR)
+        n = sum(1 for _ in (SITE / MODEL_DIR).rglob("*") if _.is_file())
+        mb = sum(f.stat().st_size for f in (SITE / MODEL_DIR).rglob("*") if f.is_file()) / 1e6
+        print(f"모델 영상 {n}개 복사 ({mb:.1f} MB)")
 
     # GitHub Pages 가 Jekyll 로 다시 처리하지 않도록
     (SITE / ".nojekyll").write_text("", encoding="utf-8")
